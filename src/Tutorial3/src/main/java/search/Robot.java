@@ -16,7 +16,9 @@ public class Robot {
             "in", "is", "it", "na", "nas", "no", "nos", "of", "on", "or",
             "os", "ou", "o", "the", "to", "um", "uma", "uns", "umas", "with",
             "sou", "és", "é", "somos", "sois", "são", "ser");
-    private static final long maxTimeout = 64;
+    private static final int maxRetries = 6;
+    private static final int initialTimeoutSeconds = 1;
+    private static final int maxTimeout = initialTimeoutSeconds * (int) Math.pow(2, maxRetries);
 
     public static void main(String[] args) {
         int port = 8183;
@@ -25,7 +27,6 @@ public class Robot {
         try {
             Index index = (Index) LocateRegistry.getRegistry(host, port).lookup(bindingName);
 
-            long defaultTimeoutSeconds = 1;
             while (!Thread.currentThread().isInterrupted()) {
                 String url = index.takeNext();
                 if (url == null) {
@@ -34,7 +35,7 @@ public class Robot {
                     continue;
                 }
 
-                processPage(index, url, defaultTimeoutSeconds);
+                processPage(index, url);
             }
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
@@ -44,51 +45,57 @@ public class Robot {
         }
     }
 
-    private static void processPage(Index index, String url, long timeout) {
-        try {
-            Document doc = Jsoup.connect(url).get();
-            String finalUrl = doc.location() == null || doc.location().isBlank()
-                    ? url
-                    : doc.location();
+    private static void processPage(Index index, String url) {
+        int timeoutSeconds = initialTimeoutSeconds;
 
-            String text = doc.body() == null ? doc.text() : doc.body().text();
-            // Split every time no letter or number appear
-            for (String token : text.toLowerCase(Locale.ROOT).split("[^\\p{L}\\p{N}]+")) {
-                if (token.length() < 2 || stopWords.contains(token)) {
-                    continue;
+        for (int attempt = 0; attempt < maxRetries; attempt++) {
+            try {
+                Document doc = Jsoup.connect(url).get();
+                String finalUrl = doc.location() == null || doc.location().isBlank()
+                        ? url
+                        : doc.location();
+
+                String text = doc.body() == null ? doc.text() : doc.body().text();
+                // Split every time no letter or number appear
+                for (String token : text.toLowerCase(Locale.ROOT).split("[^\\p{L}\\p{N}]+")) {
+                    if (token.length() < 2 || stopWords.contains(token)) {
+                        continue;
+                    }
+                    index.addToIndex(token, finalUrl);
                 }
-                index.addToIndex(token, finalUrl);
-            }
 
-            // Resolve relative links against the final page URL.
-            for (Element link : doc.select("a[href]")) {
-                String absoluteUrl = link.absUrl("href");
-                if (absoluteUrl.startsWith("http://") || absoluteUrl.startsWith("https://")) {
-                    index.putNew(absoluteUrl);
+                for (Element link : doc.select("a[href]")) {
+                    String absoluteUrl = link.absUrl("href");
+                    if (absoluteUrl.startsWith("http://") || absoluteUrl.startsWith("https://")) {
+                        index.putNew(absoluteUrl);
+                    }
                 }
-            }
-            index.markProcessed(finalUrl);
-            System.out.println("Indexed page: " + finalUrl + " (" + doc.select("a[href]").size() + " links)");
-        } catch (Exception e) {
-            String message = e.getMessage();
+                index.markProcessed(finalUrl);
+                System.out.println("Indexed page: " + finalUrl + " (" + doc.select("a[href]").size() + " links)");
 
-            if (message != null && message.contains("Status=429")) {
-                if (timeout > maxTimeout) {
-                    System.err.println("Max retry timeout reached for " + url);
+                return;
+            } catch (Exception e) {
+                String message = e.getMessage();
+
+                if (message == null || !message.contains("Status=429")) {
+                    System.err.println("Could not process " + url + ": " + message);
+                    return;
+                }
+
+                if (attempt == maxRetries) {
+                    System.err.println("Max retries reached for " + url);
                     return;
                 }
 
                 try {
-                    TimeUnit.SECONDS.sleep(timeout);
+                    TimeUnit.SECONDS.sleep(timeoutSeconds);
                 } catch (InterruptedException ie) {
                     Thread.currentThread().interrupt();
                     return;
                 }
-                processPage(index, url, timeout * 2);
-                return;
-            }
 
-            System.err.println("Could not process " + url + ": " + message);
+                timeoutSeconds = Math.min(timeoutSeconds * 2, maxTimeout);
+            }
         }
     }
 }
