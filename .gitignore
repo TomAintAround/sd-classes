@@ -1,4 +1,6 @@
 .direnv
+.project
+.classpath
 
 # Compiled class file
 *.class
