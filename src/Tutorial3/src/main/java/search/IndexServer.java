@@ -20,12 +20,14 @@ public class IndexServer extends UnicastRemoteObject implements Index {
     private static final int port = 8183;
     private static final String bindingName = "index";
 
-    private final Object queueLock = new Object();
+    private final Object queueLock = new Object(); // blank object to reference when synchronizing
     private final ArrayDeque<String> urlsToIndex = new ArrayDeque<>();
     private final Set<String> queuedOrClaimed = new HashSet<>();
-    private final Set<String> processed = new HashSet<>();
+    private final Set<String> processed = new HashSet<>(); // For statistics. Since there can be
+                                                           // repeated URLs, we must track them
+    private final ConcurrentMap<String, Set<String>> indexed = new ConcurrentHashMap<>();
 
-    private final ConcurrentMap<String, Set<String>> invertedIndex = new ConcurrentHashMap<>();
+    // For statistics
     private final AtomicLong pagesClaimed = new AtomicLong();
     private final AtomicLong wordsRecorded = new AtomicLong();
     private final long startedAt = System.currentTimeMillis();
@@ -50,7 +52,6 @@ public class IndexServer extends UnicastRemoteObject implements Index {
             System.out.println("Commands: enter a URL to queue it, a word to search,");
             System.out.println("'stats' for statistics, or 'quit' to exit.");
 
-            // Keep the RMI server alive while accepting console input.
             try (Scanner scanner = new Scanner(System.in)) {
                 while (true) {
                     System.out.print("> ");
@@ -111,6 +112,7 @@ public class IndexServer extends UnicastRemoteObject implements Index {
             return;
         }
         synchronized (queueLock) {
+            // If failed, link already exists
             if (queuedOrClaimed.add(normalizedUrl)) {
                 urlsToIndex.addLast(normalizedUrl);
                 System.out.println("Queued URL: " + normalizedUrl);
@@ -128,7 +130,7 @@ public class IndexServer extends UnicastRemoteObject implements Index {
         if (normalizedUrl == null) {
             return;
         }
-        invertedIndex.computeIfAbsent(normalizedWord, ignored -> ConcurrentHashMap.newKeySet())
+        indexed.computeIfAbsent(normalizedWord, w -> ConcurrentHashMap.newKeySet())
                 .add(normalizedUrl);
         wordsRecorded.incrementAndGet();
     }
@@ -138,7 +140,7 @@ public class IndexServer extends UnicastRemoteObject implements Index {
         if (word == null || word.isBlank()) {
             return List.of();
         }
-        Set<String> urls = invertedIndex.get(word.toLowerCase(Locale.ROOT).trim());
+        Set<String> urls = indexed.get(word.toLowerCase(Locale.ROOT).trim());
         if (urls == null) {
             return List.of();
         }
@@ -147,6 +149,7 @@ public class IndexServer extends UnicastRemoteObject implements Index {
         return result;
     }
 
+    // Robots call this
     @Override
     public void markProcessed(String url) throws RemoteException {
         String normalizedUrl = normalizeUrl(url);
