@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Getting Started: Serving Web Content</title>
+  </head>
+  <body>
+    <table>
+      <thead>
+        <tr>
+          <td>ID</td>
+          <td>Title</td>
+          <td>Type</td>
+          <td>Color</td>
+          <td>Description</td>
+          <td>Days</td>
+          <td>Price</td>
+          <td>Featured</td>
+          <td>Launch Date</td>
+        </tr>
+      </thead>
+      <tbody>
+        <tr th:each="projl, _ : ${proj}">
+          <td th:text="${projl.id}"></td>
+          <td th:text="${projl.title}" ></td>
+          <td th:text="${projl.type}"></td>
+          <td th:text="${projl.color}"></td>
+          <td th:text="${projl.description}"></td>
+          <td th:text="${projl.days}"></td>
+          <td th:text="${projl.price}"></td>
+          <td th:text="${projl.featured}"></td>
+          <td th:text="${projl.launchDate}"></td>
+        </tr>
+      </tbody>
+    </table>
+  </body>
+</html>

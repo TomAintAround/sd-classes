@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Getting Started: Serving Web Content</title>
+  </head>
+  <body>
+    <h2>Session variables</h2>
+
+    <p>
+      Logged in:
+      <strong th:text="${loggedIn} ? 'Yes' : 'No'"></strong>
+      <span th:if="${loggedIn}" th:text="'(user: ' + ${user} + ')'"></span>
+      <form th:action="@{/session/login}" method="post">
+        <input type="text" name="username" placeholder="Username..." />
+        <button type="submit">Log in</button>
+      </form>
+      <a th:href="@{/session/logout}" th:if="${loggedIn}">Log out</a>
+    </p>
+
+    <h3>Stored attributes</h3>
+    <table>
+      <tr>
+        <th>Key</th>
+        <th>Java type</th>
+        <th>Value</th>
+        <th></th>
+      </tr>
+      <tr th:each="entry : ${attributes}">
+        <td th:text="${entry.key}"></td>
+        <td th:text="${entry.value.getClass().getSimpleName()}"></td>
+        <td th:text="${entry.value}"></td>
+        <td>
+          <form th:action="@{/session/remove}" method="post">
+            <input type="hidden" name="key" th:value="${entry.key}" />
+            <button type="submit">Remove</button>
+          </form>
+        </td>
+      </tr>
+      <tr th:if="${#maps.isEmpty(attributes)}">
+        <td colspan="4"><em>Nothing stored yet.</em></td>
+      </tr>
+    </table>
+
+    <h3>Store a value</h3>
+    <form th:action="@{/session/set}" method="post">
+      <label>Key <input type="text" name="key" required /></label>
+      <label
+        >Type
+        <select name="type">
+          <option value="string">String</option>
+          <option value="integer">Integer</option>
+          <option value="double">Double</option>
+          <option value="boolean">Boolean</option>
+        </select>
+      </label>
+      <label>Value <input type="text" name="value" required /></label>
+      <button type="submit">Store</button>
+    </form>
+
+    <p><a th:href="@{/counters}">Counters</a></p>
+  </body>
+</html>
