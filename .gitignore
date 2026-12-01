@@ -1,5 +1,6 @@
 .direnv
 .project
+*.properties
 .classpath
 
 # Compiled class file
