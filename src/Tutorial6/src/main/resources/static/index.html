@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Chat Application</title>
+    <script src="//cdn.jsdelivr.net/npm/@stomp/stompjs@5.0.0/bundles/stomp.umd.min.js"></script>
+  </head>
+
+  <body>
+    <noscript>
+      <h2>
+        Your browser does not support JavaScript. Please enable it and reload
+        the page.
+      </h2>
+    </noscript>
+
+    <div id="main-content">
+      <div>
+        <select id="room">
+          <option value="" selected="selected">Choose a room</option>
+          <option value="room1">Room 1</option>
+          <option value="room2">Room 2</option>
+          <option value="room3">Room 3</option>
+        </select>
+      </div>
+      <div>
+        <span>Username: </span>
+        <input
+          type="text"
+          id="username"
+          placeholder="Write your username here..."
+        />
+      </div>
+      <div>
+        <input type="text" id="message" placeholder="Write a message here..." />
+        <button id="send" disabled>Send</button>
+      </div>
+      <div>
+        <p style="color: red; display: none" id="errorUsername">
+          You must input your username first
+        </p>
+      </div>
+      <div>
+        <table id="conversation">
+          <thead>
+            <tr>
+              <th>Messages</th>
+            </tr>
+          </thead>
+          <tbody id="messages"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <script>
+      var stompClient = null;
+      var subscription = null;
+
+      function setConnected(connected) {
+        document.getElementById("send").disabled = !connected;
+
+        var conversation = document.getElementById("conversation");
+        var messages = document.getElementById("messages");
+
+        if (connected) {
+          conversation.style.display = "table";
+        } else {
+          conversation.style.display = "none";
+        }
+
+        messages.innerHTML = "";
+      }
+
+      function joinRoom(room) {
+        if (subscription) subscription.unsubscribe();
+        document.getElementById("messages").innerHTML = "";
+
+        subscription = stompClient.subscribe(
+          "/topic/messages/" + room,
+          function (message) {
+            var messageBody = JSON.parse(message.body);
+            showMessage(messageBody.username, messageBody.content);
+          },
+        );
+      }
+
+      function connect() {
+        stompClient = new StompJs.Client({
+          brokerURL: "ws://" + window.location.host + "/my-websocket",
+          reconnectDelay: 5000,
+          onConnect: (frame) => {
+            setConnected(true);
+            console.log("Connected: " + frame);
+            joinRoom(document.getElementById("room").value);
+          },
+        });
+        stompClient.activate();
+      }
+
+      function disconnect() {
+        if (stompClient !== null) {
+          stompClient.disconnect();
+        }
+        setConnected(false);
+        console.log("Disconnected");
+      }
+
+      function sendMessage(room) {
+        var usernameInput = document.getElementById("username");
+        var username = usernameInput.value.trim();
+        var errorUsername = document.getElementById("errorUsername");
+        if (username === "") {
+          errorUsername.style.display = "block";
+          return;
+        }
+        errorUsername.style.display = "none";
+
+        var messageInput = document.getElementById("message");
+        console.log("Sending:", username + ": " + messageInput.value);
+        stompClient.publish({
+          destination: "/app/message/" + room,
+          body: JSON.stringify({
+            username: username,
+            content: messageInput.value,
+          }),
+        });
+        messageInput.value = "";
+      }
+
+      function showMessage(username, content) {
+        var row = document.getElementById("messages").insertRow();
+        row.innerHTML = "<strong>" + username + ":</strong> " + content;
+      }
+
+      document.addEventListener("DOMContentLoaded", function () {
+        // Prevent form submission
+        var forms = document.getElementsByTagName("form");
+        for (var i = 0; i < forms.length; i++) {
+          forms[i].addEventListener("submit", function (e) {
+            e.preventDefault();
+          });
+        }
+
+        var room = document.getElementById("room");
+        room.addEventListener("change", function (e) {
+          if (stompClient === null || !stompClient.connected) {
+            connect();
+            return;
+          }
+
+          joinRoom(e.target.value);
+        });
+        document.getElementById("send").addEventListener("click", function () {
+          sendMessage(room.value);
+        });
+      });
+
+      document.addEventListener("pagehide", disconnect());
+    </script>
+  </body>
+</html>

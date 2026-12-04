@@ -1,0 +1,11 @@
+{
+  "name": "6 - Streaming Websockets - Java",
+  "image": "eclipse-temurin:25-noble",
+  "customizations": {
+    "vscode": {
+      "extensions": [
+        "vscjava.vscode-java-pack"
+      ]
+    }
+  }
+}
