@@ -1,0 +1,16 @@
+{
+  "name": "5 - RRESTFull services - Java",
+  "image": "eclipse-temurin:25-noble",
+  "postCreateCommand": "apt-get update && apt-get install -y maven && apt-get install -y curl",
+  "customizations": {
+    "vscode": {
+      "extensions": [
+        "vscjava.vscode-java-pack"
+      ]
+    }
+  },
+  "containerEnv": {
+    "JAVA_OPTS": "-Xmx16g"
+  },
+  "runArgs": ["--network=host"]
+}
